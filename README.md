@@ -15,6 +15,7 @@ It works with any purifier that appears in Home Assistant as a `fan` entity with
 * **Nobody home.** Pick people or device trackers, and while all of them are away it runs at a low speed you choose, unless the air is poor.
 * **Leaves you in charge.** When someone changes the purifier with its own buttons or app, it pauses for an hour (you choose how long) instead of fighting them. The Automatic control switch turns it off completely.
 * **PlasmaWave off.** For Winix purifiers, an option turns PlasmaWave off after every change, so a unit that gets reset doesn't quietly turn it back on.
+* **One device or two.** By default Breathe Easy gets its own device next to the purifier's. Turn on Show on the purifier's device and its buttons, status and switch appear on the purifier's own device instead, so each room shows one device with everything in it.
 * **Safe by design.** An unavailable purifier or sensor changes nothing, a missing reading counts as clean air, and it only sends a command when the purifier isn't already doing what it should.
 
 ## Install
@@ -57,7 +58,7 @@ All settings are on one screen, in sections:
 * **Bedtime:** on or off, start and end times, Sleep mode or a speed limit, and the highest speed at bedtime.
 * **Quiet Time:** the switch to watch and what to do while it's on.
 * **Nobody Home:** the people to watch and the speed while they're all away.
-* **More:** how long a button press lasts, how long to pause after a manual change, and Keep PlasmaWave off.
+* **More:** how long a button press lasts, how long to pause after a manual change, Keep PlasmaWave off, and Show on the purifier's device.
 
 ### How Sensors Are Read
 
@@ -72,7 +73,7 @@ Automatic picks PM2.5 for sensors in µg/m³, Level for small whole numbers with
 
 ## Entities
 
-For each purifier the integration creates one device with:
+For each purifier the integration creates one device (or, with Show on the purifier's device, adds to the purifier's own device) with:
 
 * `sensor.<name>_status`: what the purifier is set to do and why. Its attributes show the mode, speed, any button boost, a pause, and what it has learned for each time of day.
 * `sensor.<name>_air_quality`: the worst level among the room's sensors.

@@ -39,6 +39,7 @@ from .const import (
     CONF_BOOST,
     CONF_EASE_DOWN,
     CONF_FAN,
+    CONF_LINK_DEVICE,
     CONF_MAX_SPEED,
     CONF_PAUSE,
     CONF_PEOPLE,
@@ -103,6 +104,7 @@ SECTIONS: dict[str, dict[str, Any]] = {
         CONF_BOOST: _minutes(240),
         CONF_PAUSE: _minutes(720),
         CONF_PLASMAWAVE_OFF: BooleanSelector(),
+        CONF_LINK_DEVICE: BooleanSelector(),
     },
 }
 

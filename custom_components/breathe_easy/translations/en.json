@@ -78,12 +78,14 @@
             "data": {
               "boost_minutes": "How long a button press lasts",
               "pause_minutes": "Pause after a manual change",
-              "plasmawave_off": "Keep PlasmaWave off (Winix)"
+              "plasmawave_off": "Keep PlasmaWave off (Winix)",
+              "link_device": "Show on the purifier's device"
             },
             "data_description": {
               "boost_minutes": "It's stuffy and Too loud change the speed for this long, and also teach it for next time.",
               "pause_minutes": "When someone changes the purifier with its buttons or app, leave it alone this long. 0 never pauses.",
-              "plasmawave_off": "Turns PlasmaWave off after every change, using the Winix integration's action."
+              "plasmawave_off": "Turns PlasmaWave off after every change, using the Winix integration's action.",
+              "link_device": "Puts the buttons, status and switch on the purifier's own device instead of a separate Breathe Easy device, so the room shows one device."
             }
           }
         }
@@ -115,12 +117,20 @@
   },
   "entity": {
     "button": {
-      "stuffy": { "name": "It's stuffy" },
-      "too_loud": { "name": "Too loud" },
-      "reset_learning": { "name": "Reset learning" }
+      "stuffy": {
+        "name": "It's stuffy"
+      },
+      "too_loud": {
+        "name": "Too loud"
+      },
+      "reset_learning": {
+        "name": "Reset learning"
+      }
     },
     "sensor": {
-      "status": { "name": "Status" },
+      "status": {
+        "name": "Status"
+      },
       "air_quality": {
         "name": "Air quality",
         "state": {
@@ -132,7 +142,9 @@
       }
     },
     "switch": {
-      "enabled": { "name": "Automatic control" }
+      "enabled": {
+        "name": "Automatic control"
+      }
     }
   }
 }

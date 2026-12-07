@@ -6,6 +6,8 @@ from datetime import timedelta
 
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -16,6 +18,7 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.breathe_easy.config_flow import default_options
 from custom_components.breathe_easy.const import (
     CONF_FAN,
+    CONF_LINK_DEVICE,
     CONF_PLASMAWAVE_OFF,
     CONF_QUIET_ENTITY,
     CONF_SENSORS,
@@ -232,3 +235,60 @@ async def test_options_flow(hass: HomeAssistant):
     assert entry.options["bed_start"] == "21:30:00"
     assert CONF_QUIET_ENTITY not in entry.options
     assert entry.options[CONF_PLASMAWAVE_OFF] is True
+
+
+def purifier_device(hass: HomeAssistant) -> dr.DeviceEntry:
+    """Register the purifier as another integration's device, like Winix does."""
+    other = MockConfigEntry(domain="winix")
+    other.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=other.entry_id, identifiers={("winix", "5520")}, name="Winix 5520"
+    )
+    er.async_get(hass).async_get_or_create(
+        "fan", "winix", "5520", suggested_object_id="office_purifier", device_id=device.id
+    )
+    return device
+
+
+def device_of(hass: HomeAssistant, entity_id: str) -> str | None:
+    return er.async_get(hass).async_get(entity_id).device_id
+
+
+async def test_separate_device_by_default(hass: HomeAssistant):
+    purifier = purifier_device(hass)
+    entry, _ = await setup(hass)
+    own = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, entry.entry_id)})
+    assert own is not None
+    assert device_of(hass, "sensor.office_status") == own.id
+    assert entry.entry_id not in dr.async_get(hass).async_get(purifier.id).config_entries
+
+
+async def test_show_on_purifier_device(hass: HomeAssistant):
+    purifier = purifier_device(hass)
+    entry, _ = await setup(hass, **{CONF_LINK_DEVICE: True})
+    registry = dr.async_get(hass)
+    assert registry.async_get_device(identifiers={(DOMAIN, entry.entry_id)}) is None
+    for entity in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id):
+        assert entity.device_id == purifier.id
+
+
+async def test_turning_link_off_moves_them_back(hass: HomeAssistant):
+    purifier = purifier_device(hass)
+    entry, _ = await setup(hass, **{CONF_LINK_DEVICE: True})
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_LINK_DEVICE: False}
+    )
+    await hass.async_block_till_done()
+    registry = dr.async_get(hass)
+    own = registry.async_get_device(identifiers={(DOMAIN, entry.entry_id)})
+    assert own is not None
+    for entity in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id):
+        assert entity.device_id == own.id
+    assert entry.entry_id not in registry.async_get(purifier.id).config_entries
+
+
+async def test_link_without_purifier_device_falls_back(hass: HomeAssistant):
+    entry, _ = await setup(hass, **{CONF_LINK_DEVICE: True})
+    own = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, entry.entry_id)})
+    assert own is not None
+    assert device_of(hass, "sensor.office_status") == own.id

@@ -29,6 +29,7 @@ CONF_AWAY_SPEED = "away_speed"
 CONF_PAUSE = "pause_minutes"
 CONF_BOOST = "boost_minutes"
 CONF_PLASMAWAVE_OFF = "plasmawave_off"
+CONF_LINK_DEVICE = "link_device"
 
 DEFAULTS: dict[str, Any] = {
     CONF_SENSORS: [],
@@ -47,6 +48,7 @@ DEFAULTS: dict[str, Any] = {
     CONF_PAUSE: 60,
     CONF_BOOST: 30,
     CONF_PLASMAWAVE_OFF: False,
+    CONF_LINK_DEVICE: False,
 }
 
 # Winix's integration turns PlasmaWave off with this action
