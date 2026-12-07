@@ -40,6 +40,26 @@
               "ease_down_minutes": "It speeds up right away, but only slows down after the air has stayed better this long."
             }
           },
+          "outdoor": {
+            "name": "Outdoor Air",
+            "data": {
+              "outdoor_sensors": "Outdoor air quality sensors",
+              "outdoor_weight": "Outdoor influence"
+            },
+            "data_description": {
+              "outdoor_sensors": "AirNow, a weather service or your own outdoor sensor. Bad outdoor air, like wildfire smoke, speeds the purifier up even before it reaches the room.",
+              "outdoor_weight": "At 75%: fair adds nothing, poor adds one speed, very poor adds two. At 100%: one, two and three. 0 turns it off."
+            }
+          },
+          "cleaning": {
+            "name": "Cleaning Times",
+            "data": {
+              "cleaning_times": "Cleaning times"
+            },
+            "data_description": {
+              "cleaning_times": "Times to run faster and pull in dust, one per line as start-end speed, like 13:00-14:00 4. It runs at least that speed, or faster if the air needs it. Only quiet time comes first."
+            }
+          },
           "bedtime": {
             "name": "Bedtime",
             "data": {
@@ -90,6 +110,9 @@
           }
         }
       }
+    },
+    "error": {
+      "bad_cleaning": "Cleaning times: {problem}"
     }
   },
   "selector": {

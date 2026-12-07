@@ -17,6 +17,7 @@ from .const import (
     CONF_BED_ENABLED,
     CONF_BED_END,
     CONF_BED_START,
+    CONF_CLEANING,
     CONF_LINK_DEVICE,
     DOMAIN,
     PLATFORMS,
@@ -38,7 +39,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: BreatheEasyConfigEntry) 
     _tidy_devices(hass, entry, coordinator)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     coordinator.start_listening()
-    _schedule_bedtime(hass, entry, coordinator)
+    _schedule_changes(hass, entry, coordinator)
 
     async def _started(_hass: HomeAssistant) -> None:
         await coordinator.async_request_refresh()
@@ -63,21 +64,27 @@ def _tidy_devices(
         async_remove_stale_devices_links_keep_current_device(hass, entry.entry_id, device_id)
 
 
-def _schedule_bedtime(
+def _schedule_changes(
     hass: HomeAssistant, entry: BreatheEasyConfigEntry, coordinator: BreatheCoordinator
 ) -> None:
-    """Change right when bedtime starts and ends, not up to a minute later."""
-    if not option(entry.options, CONF_BED_ENABLED):
-        return
+    """Change right when bedtime and cleaning times start and end, not up to a minute later."""
+    times = []
+    if option(entry.options, CONF_BED_ENABLED):
+        for key in (CONF_BED_START, CONF_BED_END):
+            try:
+                times.append(engine.parse_clock(option(entry.options, key)))
+            except ValueError:
+                continue
+    try:
+        for window in engine.parse_windows(option(entry.options, CONF_CLEANING)):
+            times += [window.start, window.end]
+    except ValueError:
+        pass
 
     async def _refresh(_now) -> None:
         await coordinator.async_request_refresh()
 
-    for key in (CONF_BED_START, CONF_BED_END):
-        try:
-            at = engine.parse_clock(option(entry.options, key))
-        except ValueError:
-            continue
+    for at in set(times):
         entry.async_on_unload(
             async_track_time_change(hass, _refresh, hour=at.hour, minute=at.minute, second=0)
         )

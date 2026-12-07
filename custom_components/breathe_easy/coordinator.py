@@ -22,6 +22,7 @@ from .const import (
     CONF_BOOST,
     CONF_EASE_DOWN,
     CONF_FAN,
+    CONF_OUTDOOR_SENSORS,
     CONF_PAUSE,
     CONF_PEOPLE,
     CONF_PLASMAWAVE_OFF,
@@ -53,6 +54,7 @@ class BreatheData:
 
     status: str
     level: int | None
+    outdoor: int | None
     decision: engine.Decision | None
     updated: datetime
 
@@ -106,7 +108,11 @@ class BreatheCoordinator(DataUpdateCoordinator[BreatheData]):
 
     def start_listening(self) -> None:
         options = self.config_entry.options
-        watched = list(option(options, CONF_SENSORS)) + list(option(options, CONF_PEOPLE))
+        watched = (
+            list(option(options, CONF_SENSORS))
+            + list(option(options, CONF_OUTDOOR_SENSORS))
+            + list(option(options, CONF_PEOPLE))
+        )
         if quiet := options.get(CONF_QUIET_ENTITY):
             watched.append(quiet)
 
@@ -193,10 +199,11 @@ class BreatheCoordinator(DataUpdateCoordinator[BreatheData]):
             return 25.0
         return step if 0 < step <= 100 else 25.0
 
-    def _air_level(self) -> int | None:
-        kind = option(self.config_entry.options, CONF_SENSOR_KIND)
+    def _air_level(self, key: str = CONF_SENSORS, kind: str | None = None) -> int | None:
+        if kind is None:
+            kind = option(self.config_entry.options, CONF_SENSOR_KIND)
         levels = []
-        for entity_id in option(self.config_entry.options, CONF_SENSORS):
+        for entity_id in option(self.config_entry.options, key):
             state = self.hass.states.get(entity_id)
             if not _usable(state):
                 continue
@@ -236,9 +243,10 @@ class BreatheCoordinator(DataUpdateCoordinator[BreatheData]):
             self.paused_until = None
 
         level = self._air_level()
+        outdoor = self._air_level(CONF_OUTDOOR_SENSORS, engine.KIND_AUTO)
         fan = self._fan()
         if not _usable(fan):
-            return BreatheData(STATUS_UNAVAILABLE, level, None, now)
+            return BreatheData(STATUS_UNAVAILABLE, level, outdoor, None, now)
 
         speeds = max(1, round(100 / self._step(fan)))
         decision = engine.decide(
@@ -252,24 +260,29 @@ class BreatheCoordinator(DataUpdateCoordinator[BreatheData]):
                 away=self._away(),
                 learned=self.learned[engine.block_of(local)],
                 boost=self.boost,
+                outdoor=outdoor,
             ),
         )
         decision = self._ease_down(decision, now)
 
         if not self.enabled:
-            return BreatheData(STATUS_DISABLED, level, decision, now)
+            return BreatheData(STATUS_DISABLED, level, outdoor, decision, now)
         if self.paused_until:
             until = dt_util.as_local(self.paused_until).strftime("%H:%M")
-            return BreatheData(f"Paused for a manual change until {until}", level, decision, now)
+            return BreatheData(
+                f"Paused for a manual change until {until}", level, outdoor, decision, now
+            )
 
         if not self._matches(fan, decision):
             try:
                 await self._apply(fan, decision)
             except HomeAssistantError as err:
                 _LOGGER.warning("Couldn't change %s: %s", self.fan_id, err)
-                return BreatheData(f"Couldn't change the purifier: {err}", level, decision, now)
+                return BreatheData(
+                    f"Couldn't change the purifier: {err}", level, outdoor, decision, now
+                )
         self._applied = decision
-        return BreatheData(decision.reason, level, decision, now)
+        return BreatheData(decision.reason, level, outdoor, decision, now)
 
     def _ease_down(self, decision: engine.Decision, now: datetime) -> engine.Decision:
         """Speed up right away, but only slow down once the air has stayed better a while."""

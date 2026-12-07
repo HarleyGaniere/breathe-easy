@@ -42,6 +42,9 @@ class StatusSensor(BreatheEntity, SensorEntity):
                 dt_util.as_local(c.paused_until).isoformat() if c.paused_until else None
             ),
             "learned": dict(zip(engine.BLOCKS, c.learned, strict=True)),
+            "outdoor_air_quality": (
+                engine.LEVEL_NAMES[c.data.outdoor] if c.data and c.data.outdoor else None
+            ),
         }
 
 

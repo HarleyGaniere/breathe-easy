@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+import re
 from dataclasses import dataclass
 from datetime import datetime, time
 
@@ -15,6 +17,7 @@ CONTEXT_AIR = "air"
 CONTEXT_AWAY = "away"
 CONTEXT_BEDTIME = "bedtime"
 CONTEXT_QUIET = "quiet"
+CONTEXT_CLEANING = "cleaning"
 
 # Air quality levels, worst last
 GOOD, FAIR, POOR, VERY_POOR = 1, 2, 3, 4
@@ -63,6 +66,15 @@ LEARN_LIMIT = 2.0  # never more than this many speeds up or down
 
 
 @dataclass(frozen=True)
+class Window:
+    """A cleaning time: run at least this fast between start and end."""
+
+    start: time
+    end: time
+    speed: int
+
+
+@dataclass(frozen=True)
 class Settings:
     """How one room's purifier should behave."""
 
@@ -75,6 +87,8 @@ class Settings:
     bed_max_speed: int = 2
     quiet_action: str = QUIET_SLEEP
     away_speed: int = 1
+    cleaning: tuple[Window, ...] = ()
+    outdoor_weight: int = 75  # percent: how much bad outdoor air speeds things up
 
 
 @dataclass(frozen=True)
@@ -89,6 +103,7 @@ class Inputs:
     away: bool = False
     learned: float = 0.0  # learned speed change for this time of day
     boost: int = 0  # short-term change from the buttons
+    outdoor: int | None = None  # outdoor air quality level, None if not used
 
 
 @dataclass(frozen=True)
@@ -126,6 +141,35 @@ def parse_clock(value: str | time) -> time:
     if len(parts) < 2 or len(parts) > 3:
         raise ValueError(f"Not a time: {value}")
     return time(*parts)
+
+
+_WINDOW = re.compile(
+    r"^\s*(\d{1,2}:\d{2})\s*(?:-|to)\s*(\d{1,2}:\d{2})\s*(?:speed\s*)?(\d+)\s*$", re.IGNORECASE
+)
+
+
+def parse_windows(text: str) -> tuple[Window, ...]:
+    """Cleaning times, one per line: "13:00-14:00 4" (start, end, speed)."""
+    windows = []
+    for number, line in enumerate(str(text or "").splitlines(), start=1):
+        if not line.strip() or line.strip().startswith("#"):
+            continue
+        match = _WINDOW.match(line)
+        if not match:
+            raise ValueError(f"Line {number}: use start-end speed, like 13:00-14:00 4")
+        start, end = parse_clock(match[1]), parse_clock(match[2])
+        speed = int(match[3])
+        if start == end or speed < 1:
+            raise ValueError(f"Line {number}: the times must differ and the speed be 1 or more")
+        windows.append(Window(start, end, speed))
+    return tuple(windows)
+
+
+def outdoor_extra(outdoor: int | None, weight: int) -> int:
+    """Extra speeds for bad outdoor air. At 75%: fair 0, poor +1, very poor +2."""
+    if outdoor is None or weight <= 0:
+        return 0
+    return math.floor((outdoor - GOOD) * weight / 100 + 1e-9)
 
 
 def _number(value: str) -> float | None:
@@ -194,18 +238,33 @@ def decide(settings: Settings, inputs: Inputs) -> Decision:
         return Decision(MODE_SPEED, 1, CONTEXT_QUIET, "Quiet time: lowest speed")
 
     level = inputs.level if inputs.level is not None else GOOD
+    extra = outdoor_extra(inputs.outdoor, settings.outdoor_weight)
     change = round(inputs.learned) + inputs.boost
-    wanted = speed(settings.base_speed + (level - GOOD) + change)
+    wanted = speed(settings.base_speed + (level - GOOD) + extra + change)
     air = LEVEL_NAMES[level].replace("_", " ")
     if inputs.level is None:
         air = "unknown (no reading)"
+    if extra:
+        outdoor = LEVEL_NAMES[inputs.outdoor].replace("_", " ")
+        air += f", outdoor {outdoor} (+{extra})"
+
+    now = inputs.now.time()
+    for window in settings.cleaning:
+        if in_window(now, window.start, window.end):
+            until = window.end.strftime("%H:%M")
+            return Decision(
+                MODE_SPEED,
+                speed(max(window.speed, wanted)),
+                CONTEXT_CLEANING,
+                f"Cleaning until {until}, air {air}",
+            )
 
     if inputs.away and level < POOR:
         return Decision(
-            MODE_SPEED, speed(settings.away_speed), CONTEXT_AWAY, f"Nobody home, air {air}"
+            MODE_SPEED, speed(settings.away_speed + extra), CONTEXT_AWAY, f"Nobody home, air {air}"
         )
 
-    if settings.bed_enabled and in_window(inputs.now.time(), settings.bed_start, settings.bed_end):
+    if settings.bed_enabled and in_window(now, settings.bed_start, settings.bed_end):
         bed_top = min(wanted, speed(settings.bed_max_speed))
         if level >= POOR:
             return Decision(MODE_SPEED, bed_top, CONTEXT_BEDTIME, f"Bedtime, but the air is {air}")

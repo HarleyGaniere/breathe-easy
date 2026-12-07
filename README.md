@@ -10,6 +10,8 @@ It works with any purifier that appears in Home Assistant as a `fan` entity with
 
 * **Follows the air.** Each step worse (good, fair, poor, very poor) adds one speed on top of the speed you choose for clean air. With several sensors in a room, the worst reading wins. It speeds up right away, but only slows down after the air has stayed better for a while (10 minutes by default), so it doesn't hunt up and down.
 * **It's stuffy and Too loud.** Two buttons that change the speed right away (for 30 minutes by default) and teach it for next time. It learns separately for night, morning, afternoon and evening, so "too loud" at night doesn't make the afternoon quieter.
+* **Outdoor air.** Add AirNow, a weather service's air quality or your own outdoor sensor, and bad outdoor air such as wildfire smoke speeds the purifier up before it gets inside. At the default 75% influence, fair outdoor air adds nothing, poor adds one speed and very poor adds two. The room's own sensor still decides most of it.
+* **Cleaning times.** Run faster at set times to pull in dust, one per line as `start-end speed`, for example `13:00-14:00 4` for an hour at speed 4 after lunch. It runs at least that fast, or faster if the air needs it. Cleaning times come before bedtime and nobody home, so a cleaning time while everyone's out is a good way to get it done without the noise. Only quiet time comes first.
 * **Bedtime.** Between two times you choose, it switches to the purifier's Sleep mode, or keeps running normally but no faster than a limit. If the air turns poor during the night it still speeds up, up to that limit. It changes exactly when bedtime starts and ends.
 * **Quiet time.** Pick any switch, input boolean or binary sensor, such as a Recording switch, and while it's on the purifier goes to Sleep mode, its lowest speed, or off. Quiet time comes before everything else.
 * **Nobody home.** Pick people or device trackers, and while all of them are away it runs at a low speed you choose, unless the air is poor.
@@ -55,6 +57,8 @@ Add it once for each purifier.
 All settings are on one screen, in sections:
 
 * **Air Quality and Speed:** the sensors, what they measure (automatic works for most), the speed when the air is good, the highest speed, and how long to wait before slowing down.
+* **Outdoor Air:** outdoor air quality sensors and how much they count (0 to 100%).
+* **Cleaning Times:** one per line, like `13:00-14:00 4`. Times can cross midnight.
 * **Bedtime:** on or off, start and end times, Sleep mode or a speed limit, and the highest speed at bedtime.
 * **Quiet Time:** the switch to watch and what to do while it's on.
 * **Nobody Home:** the people to watch and the speed while they're all away.
@@ -75,7 +79,7 @@ Automatic picks PM2.5 for sensors in µg/m³, Level for small whole numbers with
 
 For each purifier the integration creates one device (or, with Show on the purifier's device, adds to the purifier's own device) with:
 
-* `sensor.<name>_status`: what the purifier is set to do and why. Its attributes show the mode, speed, any button boost, a pause, and what it has learned for each time of day.
+* `sensor.<name>_status`: what the purifier is set to do and why. Its attributes show the mode, speed, any button boost, a pause, what it has learned for each time of day, and the outdoor air quality.
 * `sensor.<name>_air_quality`: the worst level among the room's sensors.
 * `switch.<name>_automatic_control`: on, it runs the purifier; off, it leaves it alone. Remembered across restarts.
 * `button.<name>_it_s_stuffy` and `button.<name>_too_loud`: faster or quieter now, and learned for next time.
@@ -87,7 +91,6 @@ Speeds are counted from the purifier's own steps, so speed 1 on a Winix with fou
 
 ## Not Included Yet
 
-* Outdoor air quality, such as running harder on wildfire smoke or high pollen days.
 * A cooking boost that speeds up the nearest purifier when another room's sensor jumps.
 * Filter reminders. For now, use the purifier's own filter life sensor.
 

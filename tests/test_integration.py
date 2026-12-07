@@ -17,8 +17,10 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.breathe_easy.config_flow import default_options
 from custom_components.breathe_easy.const import (
+    CONF_CLEANING,
     CONF_FAN,
     CONF_LINK_DEVICE,
+    CONF_OUTDOOR_SENSORS,
     CONF_PLASMAWAVE_OFF,
     CONF_QUIET_ENTITY,
     CONF_SENSORS,
@@ -217,6 +219,8 @@ async def test_options_flow(hass: HomeAssistant):
                 "max_speed": 4,
                 "ease_down_minutes": 5,
             },
+            "outdoor": {},
+            "cleaning": {},
             "bedtime": {
                 "bed_enabled": True,
                 "bed_start": "21:30:00",
@@ -292,3 +296,56 @@ async def test_link_without_purifier_device_falls_back(hass: HomeAssistant):
     own = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, entry.entry_id)})
     assert own is not None
     assert device_of(hass, "sensor.office_status") == own.id
+
+
+OUTDOOR = "sensor.airnow_air_quality_index"
+
+
+async def test_outdoor_air(hass: HomeAssistant):
+    hass.states.async_set(OUTDOOR, "40", {"device_class": "aqi"})
+    _, calls = await setup(hass, **{CONF_OUTDOOR_SENSORS: [OUTDOOR]})
+    assert not calls["set_percentage"]
+    hass.states.async_set(OUTDOOR, "180", {"device_class": "aqi"})  # wildfire smoke
+    await hass.async_block_till_done()
+    assert calls["set_percentage"][-1].data["percentage"] == 75
+    attrs = hass.states.get("sensor.office_status").attributes
+    assert attrs["outdoor_air_quality"] == "very_poor"
+
+
+async def test_options_reject_bad_cleaning_times(hass: HomeAssistant):
+    entry, _ = await setup(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    user_input = {
+        "air": {
+            CONF_SENSORS: [AIR],
+            "sensor_kind": "auto",
+            "base_speed": 1,
+            "max_speed": 4,
+            "ease_down_minutes": 10,
+        },
+        "outdoor": {CONF_OUTDOOR_SENSORS: [], "outdoor_weight": 75},
+        "cleaning": {CONF_CLEANING: "1pm until 2pm fast"},
+        "bedtime": {
+            "bed_enabled": False,
+            "bed_start": "22:00:00",
+            "bed_end": "07:00:00",
+            "bed_mode": "sleep",
+            "bed_max_speed": 2,
+        },
+        "quiet": {"quiet_action": "sleep"},
+        "away": {"people": [], "away_speed": 1},
+        "more": {
+            "boost_minutes": 30,
+            "pause_minutes": 60,
+            "plasmawave_off": False,
+            "link_device": False,
+        },
+    }
+    result = await hass.config_entries.options.async_configure(result["flow_id"], user_input)
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "bad_cleaning"}
+    user_input["cleaning"] = {CONF_CLEANING: "13:00-14:00 4"}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], user_input)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options[CONF_CLEANING] == "13:00-14:00 4"

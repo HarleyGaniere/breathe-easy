@@ -127,3 +127,60 @@ def test_blocks():
     assert engine.block_of(MIDNIGHT) == 0
     assert engine.block_of(NOON) == 2
     assert engine.block_of(datetime(2026, 1, 1, 23)) == 3
+
+
+def test_parse_windows():
+    windows = engine.parse_windows("13:00-14:00 4\n# a note\n\n22:30 to 1:00 speed 3")
+    assert windows == (
+        engine.Window(time(13), time(14), 4),
+        engine.Window(time(22, 30), time(1), 3),
+    )
+    assert engine.parse_windows("") == ()
+    for bad in ("13:00 4", "13:00-13:00 2", "13:00-14:00 0", "noon-one 3"):
+        with pytest.raises(ValueError):
+            engine.parse_windows(bad)
+
+
+def test_cleaning_time():
+    s = Settings(cleaning=(engine.Window(time(11), time(13), 4),))
+    d = engine.decide(s, Inputs(NOON, 1))
+    assert (d.speed, d.context) == (4, engine.CONTEXT_CLEANING)
+    assert "Cleaning until 13:00" in d.reason
+    assert engine.decide(s, Inputs(NOON, 1, quiet=True)).context == engine.CONTEXT_QUIET
+    assert engine.decide(s, Inputs(NOON, 1, away=True)).speed == 4  # cleans while you're out
+    capped = Settings(max_speed=3, cleaning=s.cleaning)
+    assert engine.decide(capped, Inputs(NOON, 1)).speed == 3
+    assert engine.decide(s, Inputs(MIDNIGHT, 1)).context == engine.CONTEXT_AIR
+
+
+def test_cleaning_beats_bedtime():
+    s = Settings(bed_enabled=True, cleaning=(engine.Window(time(0), time(1), 3),))
+    d = engine.decide(s, Inputs(MIDNIGHT, 1, has_sleep=True))
+    assert (d.mode, d.speed) == (engine.MODE_SPEED, 3)
+
+
+@pytest.mark.parametrize(
+    ("outdoor", "weight", "extra"),
+    [
+        (None, 75, 0),
+        (1, 75, 0),
+        (2, 75, 0),
+        (3, 75, 1),
+        (4, 75, 2),
+        (2, 100, 1),
+        (4, 100, 3),
+        (4, 50, 1),
+        (4, 0, 0),
+    ],
+)
+def test_outdoor_extra(outdoor, weight, extra):
+    assert engine.outdoor_extra(outdoor, weight) == extra
+
+
+def test_outdoor_air_speeds_up():
+    s = Settings()
+    d = engine.decide(s, Inputs(NOON, 1, outdoor=4))
+    assert d.speed == 3
+    assert "outdoor very poor (+2)" in d.reason
+    assert engine.decide(s, Inputs(NOON, 1, outdoor=4, away=True)).speed == 3
+    assert engine.decide(s, Inputs(NOON, 1, outdoor=2)).speed == 1

@@ -30,6 +30,9 @@ CONF_PAUSE = "pause_minutes"
 CONF_BOOST = "boost_minutes"
 CONF_PLASMAWAVE_OFF = "plasmawave_off"
 CONF_LINK_DEVICE = "link_device"
+CONF_CLEANING = "cleaning_times"
+CONF_OUTDOOR_SENSORS = "outdoor_sensors"
+CONF_OUTDOOR_WEIGHT = "outdoor_weight"
 
 DEFAULTS: dict[str, Any] = {
     CONF_SENSORS: [],
@@ -49,6 +52,9 @@ DEFAULTS: dict[str, Any] = {
     CONF_BOOST: 30,
     CONF_PLASMAWAVE_OFF: False,
     CONF_LINK_DEVICE: False,
+    CONF_CLEANING: "",
+    CONF_OUTDOOR_SENSORS: [],
+    CONF_OUTDOOR_WEIGHT: 75,
 }
 
 # Winix's integration turns PlasmaWave off with this action
@@ -67,6 +73,11 @@ def settings_from_options(options: dict[str, Any]) -> engine.Settings:
         except ValueError:
             return engine.parse_clock(DEFAULTS[key])
 
+    try:
+        cleaning = engine.parse_windows(option(options, CONF_CLEANING))
+    except ValueError:
+        cleaning = ()  # the settings screen doesn't save bad lines; be safe anyway
+
     return engine.Settings(
         base_speed=int(option(options, CONF_BASE_SPEED)),
         max_speed=int(option(options, CONF_MAX_SPEED)),
@@ -77,4 +88,6 @@ def settings_from_options(options: dict[str, Any]) -> engine.Settings:
         bed_max_speed=int(option(options, CONF_BED_MAX_SPEED)),
         quiet_action=option(options, CONF_QUIET_ACTION),
         away_speed=int(option(options, CONF_AWAY_SPEED)),
+        cleaning=cleaning,
+        outdoor_weight=int(option(options, CONF_OUTDOOR_WEIGHT)),
     )

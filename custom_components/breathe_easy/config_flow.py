@@ -24,6 +24,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
     SelectSelectorMode,
     TextSelector,
+    TextSelectorConfig,
     TimeSelector,
 )
 
@@ -37,10 +38,13 @@ from .const import (
     CONF_BED_MODE,
     CONF_BED_START,
     CONF_BOOST,
+    CONF_CLEANING,
     CONF_EASE_DOWN,
     CONF_FAN,
     CONF_LINK_DEVICE,
     CONF_MAX_SPEED,
+    CONF_OUTDOOR_SENSORS,
+    CONF_OUTDOOR_WEIGHT,
     CONF_PAUSE,
     CONF_PEOPLE,
     CONF_PLASMAWAVE_OFF,
@@ -81,6 +85,17 @@ SECTIONS: dict[str, dict[str, Any]] = {
         CONF_MAX_SPEED: SPEED,
         CONF_EASE_DOWN: _minutes(120),
     },
+    "outdoor": {
+        CONF_OUTDOOR_SENSORS: SENSORS,
+        CONF_OUTDOOR_WEIGHT: NumberSelector(
+            NumberSelectorConfig(
+                min=0, max=100, step=25, mode=NumberSelectorMode.SLIDER, unit_of_measurement="%"
+            )
+        ),
+    },
+    "cleaning": {
+        CONF_CLEANING: TextSelector(TextSelectorConfig(multiline=True)),
+    },
     "bedtime": {
         CONF_BED_ENABLED: BooleanSelector(),
         CONF_BED_START: TimeSelector(),
@@ -109,7 +124,7 @@ SECTIONS: dict[str, dict[str, Any]] = {
 }
 
 # Fields that may be left empty
-OPTIONAL = {CONF_QUIET_ENTITY}
+OPTIONAL = {CONF_QUIET_ENTITY, CONF_CLEANING}
 NUMBERS = {
     CONF_BASE_SPEED,
     CONF_MAX_SPEED,
@@ -118,6 +133,7 @@ NUMBERS = {
     CONF_AWAY_SPEED,
     CONF_BOOST,
     CONF_PAUSE,
+    CONF_OUTDOOR_WEIGHT,
 }
 
 
@@ -165,6 +181,8 @@ class BreatheEasyOptionsFlow(OptionsFlow):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         options = dict(self.config_entry.options)
+        errors: dict[str, str] = {}
+        placeholders = {"problem": ""}
         if user_input is not None:
             for name, fields in SECTIONS.items():
                 given = user_input.get(name, {})
@@ -174,7 +192,13 @@ class BreatheEasyOptionsFlow(OptionsFlow):
                         options[key] = int(value) if key in NUMBERS else value
                     elif key in OPTIONAL:
                         options.pop(key, None)
-            return self.async_create_entry(data=options)
+            try:
+                engine.parse_windows(options.get(CONF_CLEANING, ""))
+            except ValueError as err:
+                errors["base"] = "bad_cleaning"
+                placeholders["problem"] = str(err)
+            else:
+                return self.async_create_entry(data=options)
 
         schema: dict[Any, Any] = {}
         for name, fields in SECTIONS.items():
@@ -188,6 +212,11 @@ class BreatheEasyOptionsFlow(OptionsFlow):
                 else:
                     marker = vol.Required(key, default=option(options, key))
                 inner[marker] = selector
-            collapsed = name not in ("air",)
+            collapsed = name != "air" and not (errors and name == "cleaning")
             schema[vol.Required(name)] = section(vol.Schema(inner), {"collapsed": collapsed})
-        return self.async_show_form(step_id="init", data_schema=vol.Schema(schema))
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(schema),
+            errors=errors,
+            description_placeholders=placeholders,
+        )
