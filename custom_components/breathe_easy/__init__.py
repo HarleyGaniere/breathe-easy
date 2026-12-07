@@ -1,0 +1,64 @@
+"""Breathe Easy: run each air purifier by the air in its room."""
+
+from __future__ import annotations
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers.start import async_at_started
+
+from . import engine
+from .const import CONF_BED_ENABLED, CONF_BED_END, CONF_BED_START, PLATFORMS, option
+from .coordinator import BreatheCoordinator
+
+type BreatheEasyConfigEntry = ConfigEntry[BreatheCoordinator]
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: BreatheEasyConfigEntry) -> bool:
+    """Set up one purifier."""
+    coordinator = BreatheCoordinator(hass, entry)
+    await coordinator.async_load_state()
+    await coordinator.async_config_entry_first_refresh()
+    entry.runtime_data = coordinator
+
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_reload))
+    coordinator.start_listening()
+    _schedule_bedtime(hass, entry, coordinator)
+
+    async def _started(_hass: HomeAssistant) -> None:
+        await coordinator.async_request_refresh()
+
+    if not hass.is_running:  # booting: look again once everything else has loaded
+        entry.async_on_unload(async_at_started(hass, _started))
+    return True
+
+
+def _schedule_bedtime(
+    hass: HomeAssistant, entry: BreatheEasyConfigEntry, coordinator: BreatheCoordinator
+) -> None:
+    """Change right when bedtime starts and ends, not up to a minute later."""
+    if not option(entry.options, CONF_BED_ENABLED):
+        return
+
+    async def _refresh(_now) -> None:
+        await coordinator.async_request_refresh()
+
+    for key in (CONF_BED_START, CONF_BED_END):
+        try:
+            at = engine.parse_clock(option(entry.options, key))
+        except ValueError:
+            continue
+        entry.async_on_unload(
+            async_track_time_change(hass, _refresh, hour=at.hour, minute=at.minute, second=0)
+        )
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: BreatheEasyConfigEntry) -> bool:
+    """Unload a config entry."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def _async_reload(hass: HomeAssistant, entry: BreatheEasyConfigEntry) -> None:
+    """Reload when the options change so the new settings apply."""
+    await hass.config_entries.async_reload(entry.entry_id)

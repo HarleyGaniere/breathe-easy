@@ -1,0 +1,138 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add an Air Purifier",
+        "description": "Pick the purifier and the air quality sensors in its room. Everything else can be set afterwards under Configure.",
+        "data": {
+          "name": "Name",
+          "fan": "Purifier",
+          "sensors": "Air quality sensors"
+        },
+        "data_description": {
+          "name": "Usually the room, like Office. Leave empty to use the purifier's name.",
+          "fan": "The purifier's fan entity, the one that turns it on and off and sets the speed.",
+          "sensors": "PM2.5, AQI or air quality level sensors in the same room, including the purifier's own. The worst reading wins."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Breathe Easy is already looking after this purifier."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Breathe Easy Settings",
+        "sections": {
+          "air": {
+            "name": "Air Quality and Speed",
+            "data": {
+              "sensors": "Air quality sensors",
+              "sensor_kind": "What the sensors measure",
+              "base_speed": "Speed when the air is good",
+              "max_speed": "Highest speed",
+              "ease_down_minutes": "Wait before slowing down"
+            },
+            "data_description": {
+              "sensor_kind": "Automatic works for most sensors. Pick one if a sensor is read wrong.",
+              "base_speed": "Each step worse (fair, poor, very poor) adds one speed on top of this.",
+              "ease_down_minutes": "It speeds up right away, but only slows down after the air has stayed better this long."
+            }
+          },
+          "bedtime": {
+            "name": "Bedtime",
+            "data": {
+              "bed_enabled": "Use bedtime",
+              "bed_start": "Bedtime starts",
+              "bed_end": "Bedtime ends",
+              "bed_mode": "At bedtime",
+              "bed_max_speed": "Highest speed at bedtime"
+            },
+            "data_description": {
+              "bed_mode": "If the air turns poor at night it still speeds up, but no higher than the bedtime limit."
+            }
+          },
+          "quiet": {
+            "name": "Quiet Time",
+            "data": {
+              "quiet_entity": "Quiet while this is on",
+              "quiet_action": "During quiet time"
+            },
+            "data_description": {
+              "quiet_entity": "An input boolean, switch or binary sensor, like a Recording switch. Quiet time comes before everything else."
+            }
+          },
+          "away": {
+            "name": "Nobody Home",
+            "data": {
+              "people": "People",
+              "away_speed": "Speed while nobody's home"
+            },
+            "data_description": {
+              "people": "When all of them are away, it runs at the speed below unless the air is poor. Leave empty to skip this."
+            }
+          },
+          "more": {
+            "name": "More",
+            "data": {
+              "boost_minutes": "How long a button press lasts",
+              "pause_minutes": "Pause after a manual change",
+              "plasmawave_off": "Keep PlasmaWave off (Winix)"
+            },
+            "data_description": {
+              "boost_minutes": "It's stuffy and Too loud change the speed for this long, and also teach it for next time.",
+              "pause_minutes": "When someone changes the purifier with its buttons or app, leave it alone this long. 0 never pauses.",
+              "plasmawave_off": "Turns PlasmaWave off after every change, using the Winix integration's action."
+            }
+          }
+        }
+      }
+    }
+  },
+  "selector": {
+    "sensor_kind": {
+      "options": {
+        "auto": "Automatic",
+        "pm25": "PM2.5 (µg/m³)",
+        "aqi": "US AQI (0 to 500)",
+        "level": "Level (1 good, 2 fair, 3 poor, 4 very poor)"
+      }
+    },
+    "bed_mode": {
+      "options": {
+        "sleep": "Sleep mode",
+        "speed": "Normal, but no faster than the limit"
+      }
+    },
+    "quiet_action": {
+      "options": {
+        "sleep": "Sleep mode",
+        "lowest": "Lowest speed",
+        "off": "Off"
+      }
+    }
+  },
+  "entity": {
+    "button": {
+      "stuffy": { "name": "It's stuffy" },
+      "too_loud": { "name": "Too loud" },
+      "reset_learning": { "name": "Reset learning" }
+    },
+    "sensor": {
+      "status": { "name": "Status" },
+      "air_quality": {
+        "name": "Air quality",
+        "state": {
+          "good": "Good",
+          "fair": "Fair",
+          "poor": "Poor",
+          "very_poor": "Very poor"
+        }
+      }
+    },
+    "switch": {
+      "enabled": { "name": "Automatic control" }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "domain": "breathe_easy",
+  "name": "Breathe Easy",
+  "categories": [
+    "climate.air_purifiers_humidifiers"
+  ],
+  "codeowners": [
+    "@HarleyGaniere"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/HarleyGaniere/breathe-easy",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/HarleyGaniere/breathe-easy/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
